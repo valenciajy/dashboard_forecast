@@ -1,0 +1,27 @@
+# Flask untuk backend web
+flask
+
+# Koneksi ke MySQL
+mysql-connector-python
+
+# Data processing
+pandas
+numpy
+
+# Statistik & peramalan (SARIMAX, ARIMA, dsb.)
+statsmodels 
+pmdarima
+
+# Machine learning / Deep learning (LSTM)
+tensorflow
+keras
+scikit-learn
+
+# Model persistence (save/load model)
+joblib
+
+# Visualisasi (opsional, jika ingin buat grafik server-side)
+matplotlib
+
+# Tambahan (opsional untuk eksplorasi/ekspor)
+openpyxl   # untuk export Excel

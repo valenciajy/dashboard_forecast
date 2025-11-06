@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Dashboard Prediksi Penjualan</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <h2>Dashboard Prediksi Penjualan</h2>
+
+  <h2>Upload Sales File</h2>
+  <form id="uploadForm">
+    <input type="file" name="file" id="fileInput" required />
+    <button type="submit">Upload</button>
+  </form>
+
+  <h1>Sales Forecast Dashboard</h1>
+
+  <button id="forecastBtn">Generate Forecast</button>
+  <p id="rmseText"></p>
+
+  <canvas id="forecastChart" width="600" height="300"></canvas>
+
+  <button id="futureForecastBtn">Forecast Next 3 Months</button>
+  <canvas id="futureChart"></canvas>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+
+  <script>
+    // ===== Prediksi Awal =====
+    async function loadData() {
+      let res = await fetch('/api/prediksi');
+      let data = await res.json();
+
+      if (!Array.isArray(data)) {
+        console.error("Response bukan array:", data);
+        return;
+      }
+
+      let labels = data.map(d => d.tanggal);
+      let prediksi = data.map(d => d.jumlah_prediksi);
+
+      new Chart(document.getElementById("chartPrediksi"), {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{ label: "Prediksi Penjualan", data: prediksi, borderColor: "blue" }]
+        }
+      });
+    }
+    loadData();
+
+    // ===== Upload File =====
+    const form = document.getElementById("uploadForm");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const formData = new FormData();
+      const fileInput = document.getElementById("fileInput");
+      formData.append("file", fileInput.files[0]);
+
+      try {
+        const res = await fetch("/upload", { method: "POST", body: formData });
+        const data = await res.json();
+        alert(`${data.message}\nRows saved: ${data.rows_saved}`);
+      } catch (err) {
+        alert("❌ Upload failed: " + err);
+      }
+    });
+
+//     document.getElementById("futureForecastBtn").addEventListener("click", async () => {
+//   try {
+//     const response = await fetch("/forecast_future");
+//     const data = await response.json();
+
+//     const forecast = data.forecast;
+//     const labels = forecast.map(row => row.Bulan);
+//     const actual = forecast.map(row => row.Actual);
+//     const predicted = forecast.map(row => row.Predicted);
+
+//     const ctx = document.getElementById("futureChart").getContext("2d");
+//     new Chart(ctx, {
+//       type: "line",
+//       data: {
+//         labels: labels,
+//         datasets: [
+//           {
+//             label: "Actual Sales (Last 6 Months)",
+//             data: actual,
+//             borderColor: "blue",
+//             fill: false,
+//             tension: 0.3
+//           },
+//           {
+//             label: "Forecasted Sales (Next 3 Months)",
+//             data: predicted,
+//             borderColor: "orange",
+//             borderDash: [6, 4],
+//             fill: false,
+//             tension: 0.3
+//           }
+//         ]
+//       },
+//       options: {
+//         responsive: true,
+//         scales: {
+//           y: { beginAtZero: true }
+//         }
+//       }
+//     });
+//   } catch (err) {
+//     alert("Error fetching future forecast: " + err);
+//   }
+// });
+
+let futureChart = null; // store reference to chart
+document.getElementById("futureForecastBtn").addEventListener("click", async () => {
+  try {
+    const response = await fetch("/forecast_future");
+    if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+
+    const data = await response.json();
+    const forecast = data.forecast;
+
+    const labels = forecast.map(row => row.Bulan);
+    const actual = forecast.map(row => row.Actual);
+    const predicted = forecast.map(row => row.Predicted ?? null);
+
+    // destroy old chart if exists
+    if (window.futureChartInstance) {
+      window.futureChartInstance.destroy();
+    }
+
+    const ctx = document.getElementById("futureChart").getContext("2d");
+    window.futureChartInstance = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: "Actual Sales (Last 6 Months)",
+            data: actual,
+            borderColor: "blue",
+            fill: false,
+            tension: 0.3
+          },
+          {
+            label: "Forecasted Sales (Next 3 Months)",
+            data: predicted,
+            borderColor: "orange",
+            borderDash: [6, 4],
+            fill: false,
+            tension: 0.3
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: { beginAtZero: true }
+        }
+      }
+    });
+
+  } catch (err) {
+    alert("Error fetching future forecast: " + err);
+  }
+});
+
+
+// document.getElementById("futureForecastBtn").addEventListener("click", async () => {
+//   try {
+//     const response = await fetch("/forecast_future");
+//     if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+//     const data = await response.json();
+
+//     const forecast = data.forecast;
+//     const labels = forecast.map(row => row.Bulan);
+//     const actual = forecast.map(row => row.Actual);
+//     const predicted = forecast.map(row => row.Predicted);
+
+//     const ctx = document.getElementById("futureChart").getContext("2d");
+
+//     // ✅ Destroy old chart if exists
+//     if (futureChart) {
+//       futureChart.destroy();
+//     }
+
+//     // ✅ Create new chart
+//     futureChart = new Chart(ctx, {
+//       type: "line",
+//       data: {
+//         labels: labels,
+//         datasets: [
+//           {
+//             label: "Actual Sales (Last 6 Months)",
+//             data: actual,
+//             borderColor: "blue",
+//             borderWidth: 2,
+//             fill: false,
+//             tension: 0.3
+//           },
+//           {
+//             label: "Forecasted Sales (Next 3 Months)",
+//             data: predicted,
+//             borderColor: "orange",
+//             borderDash: [6, 4],
+//             borderWidth: 2,
+//             fill: false,
+//             tension: 0.3
+//           }
+//         ]
+//       },
+//       options: {
+//         responsive: true,
+//         scales: {
+//           y: { beginAtZero: true }
+//         },
+//         plugins: {
+//           legend: {
+//             position: "bottom"
+//           },
+//           title: {
+//             display: true,
+//             text: "Sales Forecast: Last 6 Months (Actual) + Next 3 Months (Predicted)"
+//           }
+//         }
+//       }
+//     });
+
+//   } catch (err) {
+//     alert("Error fetching future forecast: " + err);
+//   }
+// });
+
+
+
+document.getElementById("forecastBtn").addEventListener("click", async () => {
+  try {
+    const response = await fetch("/forecast");
+    const data = await response.json();
+
+    const forecast = data.forecast;
+    const rmse = data.metrics.RMSE;
+
+    // Display RMSE
+    document.getElementById("rmseText").innerText = `Model RMSE: ${rmse}`;
+
+    // Prepare chart data (use correct column names)
+    const labels = forecast.map(row => row.Bulan);
+    const actual = forecast.map(row => row.Actual);
+    const predicted = forecast.map(row => row.Predicted);
+
+    // Destroy previous chart if it exists
+    if (window.salesChart) {
+      window.salesChart.destroy();
+    }
+
+    // Create or update Chart
+    const ctx = document.getElementById("forecastChart").getContext("2d");
+    window.salesChart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: "Actual Sales",
+            data: actual,
+            borderColor: "blue",
+            borderWidth: 2,
+            fill: false,
+            tension: 0.1
+          },
+          {
+            label: "Predicted Sales",
+            data: predicted,
+            borderColor: "orange",
+            borderDash: [5, 5],
+            borderWidth: 2,
+            fill: false,
+            tension: 0.1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        interaction: {
+          mode: 'index',
+          intersect: false
+        },
+        scales: {
+          x: {
+            title: {
+              display: true,
+              text: "Bulan"
+            }
+          },
+          y: {
+            beginAtZero: true,
+            title: {
+              display: true,
+              text: "Total Penjualan"
+            }
+          }
+        }
+      }
+    });
+  } catch (err) {
+    alert("Error fetching forecast: " + err);
+  }
+});
+
+   
+  </script>
+</body>
+</html>
